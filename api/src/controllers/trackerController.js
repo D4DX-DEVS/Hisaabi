@@ -324,11 +324,19 @@ async function getProgress(req, res, next) {
       const fp = (prayerByDate[day] && prayerByDate[day].fardh_prayers) || {};
       let done = 0;
       let expected = 0;
+      // Each prayer's state for the prayer table: 'j' jamaah, 'ot' on time,
+      // 'l' late, 'q' qada, 'd' done with no mode saved, 'x' excused by a
+      // Personal Cycle, '' not marked.
+      const prayers = {};
       for (const p of FARDH_PRAYERS) {
         const completed = fp[p] === true;
-        if (isPrayerExempt(exemptByDay, day, p)) continue;
+        if (isPrayerExempt(exemptByDay, day, p)) {
+          prayers[p] = 'x';
+          continue;
+        }
         expected++;
         if (completed) done++;
+        prayers[p] = completed ? fp[`${p}_m`] || 'd' : '';
       }
       prayerCompleted += done;
       prayerExpected += expected;
@@ -336,6 +344,7 @@ async function getProgress(req, res, next) {
       return {
         date: day,
         exempt: dayExempt,
+        prayers,
         prayers_completed: done,
         prayers_expected: expected,
         prayer_percent: expected ? Math.round((done / expected) * 100) : 0,
