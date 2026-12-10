@@ -70,14 +70,27 @@ export function AddFromHadeesModal({ onClose, onDone }) {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
+  const [main, setMain] = useState('');
+  const [sub, setSub] = useState('');
   const [selected, setSelected] = useState([]); // [{ _key, id, arabic_text, english }]
   const [start, setStart] = useState(today());
 
   useEffect(() => { const t = setTimeout(() => setQ(search), 350); return () => clearTimeout(t); }, [search]);
 
+  const { data: catData } = useQuery({
+    queryKey: ['admin-hadees-categories'],
+    queryFn: () => adminApi.getHadeesCategories({ limit: 500 }).then((r) => r.data),
+  });
+  const cats = catData?.hadees_categories || [];
+  const parentId = (c) => c.parent?._id || c.parent?.id || c.parent;
+  const mains = cats.filter((c) => !c.parent);
+  const subs = main ? cats.filter((c) => parentId(c) === main) : [];
+  // sub picked -> just it; only main picked -> main + all its subs
+  const categoryParam = sub || (main ? [main, ...subs.map((c) => c.id)].join(',') : '');
+
   const { data, isFetching } = useQuery({
-    queryKey: ['hadees-picker', q],
-    queryFn: () => adminApi.getHadeesList({ page: 1, limit: 30, ...(q && { search: q }) }).then((r) => r.data),
+    queryKey: ['hadees-picker', q, categoryParam],
+    queryFn: () => adminApi.getHadeesList({ page: 1, limit: 30, ...(q && { search: q }), ...(categoryParam && { category: categoryParam }) }).then((r) => r.data),
   });
 
   const isSel = (id) => selected.some((s) => s.id === id);
@@ -93,6 +106,18 @@ export function AddFromHadeesModal({ onClose, onDone }) {
     <Shell title="Add Daily Quotes from Hadees" onClose={onClose} onSave={() => save.mutate()} saveLabel={`Add ${selected.length} quote${selected.length === 1 ? '' : 's'}`} saving={save.isPending ?? save.isLoading} disabled={!selected.length || !start}>
       <div className="grid md:grid-cols-2 gap-6">
         <div>
+          <div className="flex gap-2 mb-3">
+            <select value={main} onChange={(e) => { setMain(e.target.value); setSub(''); }} className={`${dateInput} flex-1 min-w-0`}>
+              <option value="">All categories</option>
+              {mains.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </select>
+            {subs.length > 0 && (
+              <select value={sub} onChange={(e) => setSub(e.target.value)} className={`${dateInput} flex-1 min-w-0`}>
+                <option value="">All sub-categories</option>
+                {subs.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            )}
+          </div>
           <div className="relative mb-3">
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search hadees…" className="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm" />

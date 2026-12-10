@@ -1411,7 +1411,9 @@ async function deleteFridayQuote(req, res, next) {
 
 async function getHadeesList(req, res, next) {
   try {
-    const { page = 1, limit = 20, category, search } = req.query;
+    const { page = 1, limit = 20, category: categoryParam, search } = req.query;
+    // category may be a comma-separated list of ids (main category + its subs)
+    const category = categoryParam && categoryParam.includes(',') ? { $in: categoryParam.split(',') } : categoryParam;
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const filter = {};
     if (category && search) {
