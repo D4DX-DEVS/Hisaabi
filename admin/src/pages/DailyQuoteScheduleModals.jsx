@@ -90,11 +90,17 @@ export function AddFromHadeesModal({ onClose, onDone }) {
 
   const { data, isFetching } = useQuery({
     queryKey: ['hadees-picker', q, categoryParam],
-    queryFn: () => adminApi.getHadeesList({ page: 1, limit: 30, ...(q && { search: q }), ...(categoryParam && { category: categoryParam }) }).then((r) => r.data),
+    queryFn: () => adminApi.getHadeesList({ page: 1, limit: categoryParam ? 5000 : 30, ...(q && { search: q }), ...(categoryParam && { category: categoryParam }) }).then((r) => r.data),
   });
 
   const isSel = (id) => selected.some((s) => s.id === id);
   const toggle = (h) => setSelected((p) => isSel(h.id) ? p.filter((s) => s.id !== h.id) : [...p, { _key: h.id, id: h.id, arabic_text: h.arabic_text, english: h.english }]);
+
+  const shown = data?.hadees || [];
+  const allShown = shown.length > 0 && shown.every((h) => isSel(h.id));
+  const toggleAll = () => setSelected((p) => allShown
+    ? p.filter((s) => !shown.some((h) => h.id === s.id))
+    : [...p, ...shown.filter((h) => !isSel(h.id)).map((h) => ({ _key: h.id, id: h.id, arabic_text: h.arabic_text, english: h.english }))]);
 
   const save = useMutation({
     mutationFn: () => adminApi.bulkCreateDailyQuotesFromHadees(selected.map((s, i) => ({ hadees_id: s.id, display_date: addDays(start, i) }))),
@@ -122,8 +128,12 @@ export function AddFromHadeesModal({ onClose, onDone }) {
             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search hadees…" className="w-full pl-9 pr-3 py-2.5 border border-slate-200 rounded-xl text-sm" />
           </div>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs text-slate-500">{shown.length} shown</span>
+            {categoryParam && <button onClick={toggleAll} disabled={!shown.length} className="text-xs font-bold text-amber-700 hover:underline disabled:opacity-40">{allShown ? 'Deselect all' : 'Select all'}</button>}
+          </div>
           <div className={`space-y-2 max-h-[50vh] overflow-y-auto ${isFetching ? 'opacity-60' : ''}`}>
-            {(data?.hadees || []).map((h) => (
+            {shown.map((h) => (
               <button key={h.id} onClick={() => toggle(h)} className={`w-full text-left flex gap-3 items-start p-3 rounded-xl border ${isSel(h.id) ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-white hover:bg-slate-50'}`}>
                 <span className={`mt-0.5 w-5 h-5 rounded border shrink-0 flex items-center justify-center ${isSel(h.id) ? 'bg-amber-500 border-amber-500 text-white' : 'border-slate-300'}`}>{isSel(h.id) && <Check size={14} />}</span>
                 <span className="min-w-0">
