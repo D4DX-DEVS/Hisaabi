@@ -7,6 +7,7 @@ import { adminApi } from '../api/adminApi';
 import ConfirmationModal from '../components/ConfirmationModal';
 import SuccessModal from '../components/SuccessModal';
 import Pagination from '../components/Pagination';
+import { AddFromHadeesModal, ReorderModal } from './DailyQuoteScheduleModals';
 
 const LIMIT = 20;
 
@@ -196,6 +197,7 @@ function ViewModal({ item, onClose }) {
 export default function DailyQuotesManagement() {
   const qc = useQueryClient();
   const [modal, setModal] = useState(null);
+  const [sched, setSched] = useState(null); // 'hadees' | 'reorder'
   const [viewItem, setViewItem] = useState(null);
   const [itemToDelete, setItemToDelete] = useState(null);
   const [successState, setSuccessState] = useState({ isOpen: false, title: '', message: '' });
@@ -275,12 +277,16 @@ export default function DailyQuotesManagement() {
               {total > 0 ? `${total} quotes in the catalogue` : 'Manage daily quotes'}
             </p>
           </div>
-          <button
-            onClick={() => setModal('create')}
-            className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white font-bold text-sm rounded-xl hover:bg-amber-500 transition-colors shadow-sm self-start sm:self-auto"
-          >
-            <Plus size={18} /> Add Quote
-          </button>
+          <div className="flex gap-2 flex-wrap self-start sm:self-auto">
+            <button onClick={() => setSched('reorder')} className="px-4 py-2.5 bg-white text-slate-700 font-bold text-sm rounded-xl border border-slate-200 hover:bg-slate-50 shadow-sm">Reorder Upcoming</button>
+            <button onClick={() => setSched('hadees')} className="px-4 py-2.5 bg-amber-50 text-amber-700 font-bold text-sm rounded-xl border border-amber-200 hover:bg-amber-100 shadow-sm">Add from Hadees</button>
+            <button
+              onClick={() => setModal('create')}
+              className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 text-white font-bold text-sm rounded-xl hover:bg-amber-500 transition-colors shadow-sm"
+            >
+              <Plus size={18} /> Add Quote
+            </button>
+          </div>
         </div>
 
         {/* Search bar */}
@@ -419,6 +425,9 @@ export default function DailyQuotesManagement() {
         title={successState.title}
         message={successState.message}
       />
+
+      {sched === 'hadees' && <AddFromHadeesModal onClose={() => setSched(null)} onDone={() => setSched(null)} />}
+      {sched === 'reorder' && <ReorderModal onClose={() => setSched(null)} onDone={() => setSched(null)} />}
 
       <ViewModal item={viewItem} onClose={() => setViewItem(null)} />
     </div>

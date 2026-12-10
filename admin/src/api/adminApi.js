@@ -140,6 +140,8 @@ export const adminApi = {
   createDailyQuote: (data) => api.post('/admin/daily-quotes', data),
   updateDailyQuote: (id, data) => api.put(`/admin/daily-quotes/${id}`, data),
   deleteDailyQuote: (id) => api.delete(`/admin/daily-quotes/${id}`),
+  bulkCreateDailyQuotesFromHadees: (items) => api.post('/admin/daily-quotes/bulk-from-hadees', { items }),
+  rescheduleDailyQuotes: (items) => api.post('/admin/daily-quotes/reschedule', { items }),
 
   // ── Content Management: Friday Quotes ──────────────────────────────
   getFridayQuotes: (params) => api.get('/admin/friday-quotes', { params }),
