@@ -30,6 +30,7 @@ const {
   getDhikrImportances, createDhikrImportance, updateDhikrImportance, deleteDhikrImportance,
   getDuaImportances, createDuaImportance, updateDuaImportance, deleteDuaImportance,
   getDailyQuotes, createDailyQuote, updateDailyQuote, deleteDailyQuote,
+  bulkCreateDailyQuotesFromHadees, rescheduleDailyQuotes,
   getFridayQuotes, createFridayQuote, updateFridayQuote, deleteFridayQuote,
   getHadeesList, createHadees, updateHadees, deleteHadees,
   getHadeesCategories, createHadeesCategory, updateHadeesCategory, deleteHadeesCategory,
@@ -165,6 +166,8 @@ router.delete('/special-entries/:id', deleteSpecialEntry);
 
 router.get('/daily-quotes', getDailyQuotes);
 router.post('/daily-quotes', createDailyQuote);
+router.post('/daily-quotes/bulk-from-hadees', bulkCreateDailyQuotesFromHadees);
+router.post('/daily-quotes/reschedule', rescheduleDailyQuotes);
 router.put('/daily-quotes/:id', updateDailyQuote);
 router.delete('/daily-quotes/:id', deleteDailyQuote);
 

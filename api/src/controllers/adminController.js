@@ -1295,6 +1295,58 @@ async function deleteDailyQuote(req, res, next) {
   } catch (err) { next(err); }
 }
 
+// Bulk-create daily quotes from Hadees docs. body: { items: [{ hadees_id, display_date }] }
+// All-or-nothing: any date already taken -> 409, nothing inserted.
+async function bulkCreateDailyQuotesFromHadees(req, res, next) {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'items required' });
+    const dates = items.map((i) => i.display_date);
+    if (dates.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d))) return res.status(400).json({ error: 'display_date must be YYYY-MM-DD' });
+    if (new Set(dates).size !== dates.length) return res.status(400).json({ error: 'Duplicate dates in request' });
+
+    const taken = await DailyQuote.find({ display_date: { $in: dates } }).distinct('display_date');
+    if (taken.length) return res.status(409).json({ error: `Dates already have a quote: ${taken.sort().join(', ')}` });
+
+    const hadees = await Hadees.find({ _id: { $in: items.map((i) => i.hadees_id) } });
+    const byId = new Map(hadees.map((h) => [String(h._id), h]));
+    const docs = [];
+    for (const { hadees_id, display_date } of items) {
+      const h = byId.get(String(hadees_id));
+      if (!h) return res.status(404).json({ error: `Hadees not found: ${hadees_id}` });
+      docs.push({
+        text: h.arabic_text, malayalam: h.malayalam, english: h.english, urdu: h.urdu,
+        reference: h.reported_by, display_date,
+      });
+    }
+    const created = await DailyQuote.insertMany(docs);
+    return res.status(201).json({ created: created.length });
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: 'A quote for one of these dates already exists' });
+    next(err);
+  }
+}
+
+// Reassign dates. body: { items: [{ id, display_date }] }. Dates may swap among the given quotes.
+async function rescheduleDailyQuotes(req, res, next) {
+  try {
+    const { items } = req.body;
+    if (!Array.isArray(items) || !items.length) return res.status(400).json({ error: 'items required' });
+    const dates = items.map((i) => i.display_date);
+    if (dates.some((d) => !/^\d{4}-\d{2}-\d{2}$/.test(d))) return res.status(400).json({ error: 'display_date must be YYYY-MM-DD' });
+    if (new Set(dates).size !== dates.length) return res.status(400).json({ error: 'Duplicate dates in request' });
+
+    const ids = items.map((i) => i.id);
+    const clash = await DailyQuote.find({ display_date: { $in: dates }, _id: { $nin: ids } }).distinct('display_date');
+    if (clash.length) return res.status(409).json({ error: `Dates already have a quote: ${clash.sort().join(', ')}` });
+
+    // Two phases so the unique display_date index never collides mid-swap.
+    await DailyQuote.bulkWrite(items.map((i) => ({ updateOne: { filter: { _id: i.id }, update: { $set: { display_date: `tmp-${i.id}` } } } })));
+    await DailyQuote.bulkWrite(items.map((i) => ({ updateOne: { filter: { _id: i.id }, update: { $set: { display_date: i.display_date } } } })));
+    return res.status(200).json({ success: true });
+  } catch (err) { next(err); }
+}
+
 // ─── Content Management: FridayQuotes ──────────────────────
 
 async function getFridayQuotes(req, res, next) {
@@ -2034,6 +2086,7 @@ module.exports = {
   getDhikrImportances, createDhikrImportance, updateDhikrImportance, deleteDhikrImportance,
   getDuaImportances, createDuaImportance, updateDuaImportance, deleteDuaImportance,
   getDailyQuotes, createDailyQuote, updateDailyQuote, deleteDailyQuote,
+  bulkCreateDailyQuotesFromHadees, rescheduleDailyQuotes,
   getFridayQuotes, createFridayQuote, updateFridayQuote, deleteFridayQuote,
   getHadeesList, createHadees, updateHadees, deleteHadees,
   getHadeesCategories, createHadeesCategory, updateHadeesCategory, deleteHadeesCategory,
