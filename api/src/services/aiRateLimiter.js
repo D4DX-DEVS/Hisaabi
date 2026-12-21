@@ -40,4 +40,24 @@ function checkAndRecord(userId, cost = 1) {
   return { allowed: true };
 }
 
-module.exports = { checkAndRecord };
+// Self-assessment quizzes are far heavier than chat turns (about 5K tokens in
+// per request), so they get their own, much smaller, rolling 24-hour budget.
+// One 10-question quiz is about 5 requests. Override with AI_ASSESSMENT_DAILY_LIMIT.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ASSESSMENT_DAILY_LIMIT = Number.parseInt(process.env.AI_ASSESSMENT_DAILY_LIMIT, 10) || 60;
+const assessmentLog = new Map();
+
+function checkAndRecordAssessment(userId) {
+  const now = Date.now();
+  const key = userId.toString();
+  const timestamps = (assessmentLog.get(key) || []).filter((t) => now - t < DAY_MS);
+
+  if (timestamps.length >= ASSESSMENT_DAILY_LIMIT) {
+    return { allowed: false, retryAfterMs: DAY_MS - (now - timestamps[0]) };
+  }
+  timestamps.push(now);
+  assessmentLog.set(key, timestamps);
+  return { allowed: true };
+}
+
+module.exports = { checkAndRecord, checkAndRecordAssessment };

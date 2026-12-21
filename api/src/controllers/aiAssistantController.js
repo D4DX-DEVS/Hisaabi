@@ -16,7 +16,7 @@
  *  - Upstream failures are logged here and reported to the app as generic
  *    errors, so provider details and key/credit problems never reach users.
  */
-const { checkAndRecord } = require('../services/aiRateLimiter');
+const { checkAndRecord, checkAndRecordAssessment } = require('../services/aiRateLimiter');
 
 const API_KEY = process.env.OPENROUTER_API_KEY;
 // Overridable by env for the server owner only — never by the client.
@@ -59,6 +59,14 @@ async function chat(req, res, next) {
     if (!allowed) {
       res.set('Retry-After', Math.ceil(retryAfterMs / 1000).toString());
       return res.status(429).json({ error: 'Too many AI assistant requests — please try again later.' });
+    }
+    // Self-assessment quiz requests also draw on a small daily budget.
+    const assessment = req.body?.purpose === 'assessment'
+      ? checkAndRecordAssessment(req.user._id)
+      : { allowed: true };
+    if (!assessment.allowed) {
+      res.set('Retry-After', Math.ceil(assessment.retryAfterMs / 1000).toString());
+      return res.status(429).json({ error: 'Daily self-assessment limit reached — please try again tomorrow.' });
     }
 
     const { messages, tools, temperature, max_tokens } = req.body;
